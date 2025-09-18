@@ -1,0 +1,1053 @@
+openapi: 3.0.0
+info:
+  title: Health Tracking & Medical Assistant API
+  version: 1.0.0
+  description: API for health tracking application with medical document management and AI assistant
+
+servers:
+  - url: http://localhost:3000/api
+    description: Development server
+  - url: https://api.health-tracker.com
+    description: Production server
+
+security:
+  - bearerAuth: []
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        name:
+          type: string
+        image:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+
+    Document:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum: [SCAN, BLOOD_TEST, REPORT, PRESCRIPTION_DOC, OTHER]
+        title:
+          type: string
+        description:
+          type: string
+          nullable: true
+        fileName:
+          type: string
+        fileSize:
+          type: integer
+        mimeType:
+          type: string
+        uploadedAt:
+          type: string
+          format: date-time
+        documentDate:
+          type: string
+          format: date-time
+          nullable: true
+        tags:
+          type: array
+          items:
+            type: string
+        isProcessed:
+          type: boolean
+        extractedText:
+          type: string
+          nullable: true
+
+    Symptom:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        description:
+          type: string
+        severity:
+          type: string
+          enum: [MILD, MODERATE, SEVERE, CRITICAL]
+        startDate:
+          type: string
+          format: date-time
+        endDate:
+          type: string
+          format: date-time
+          nullable: true
+        duration:
+          type: string
+          nullable: true
+        bodyPart:
+          type: string
+          nullable: true
+        triggers:
+          type: array
+          items:
+            type: string
+        notes:
+          type: string
+          nullable: true
+
+    Prescription:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        medicationName:
+          type: string
+        genericName:
+          type: string
+          nullable: true
+        dosage:
+          type: string
+        frequency:
+          type: string
+        duration:
+          type: string
+          nullable: true
+        prescribedBy:
+          type: string
+          nullable: true
+        prescribedDate:
+          type: string
+          format: date-time
+        startDate:
+          type: string
+          format: date-time
+        endDate:
+          type: string
+          format: date-time
+          nullable: true
+        purpose:
+          type: string
+          nullable: true
+        sideEffects:
+          type: array
+          items:
+            type: string
+        instructions:
+          type: string
+          nullable: true
+        isActive:
+          type: boolean
+
+    DoctorVisit:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        doctorName:
+          type: string
+        specialization:
+          type: string
+          nullable: true
+        clinic:
+          type: string
+          nullable: true
+        visitDate:
+          type: string
+          format: date-time
+        visitType:
+          type: string
+          enum: [ROUTINE, FOLLOW_UP, EMERGENCY, SPECIALIST]
+        reason:
+          type: string
+        symptoms:
+          type: array
+          items:
+            type: string
+        questions:
+          type: array
+          items:
+            type: string
+        notes:
+          type: string
+          nullable: true
+        outcome:
+          type: string
+          nullable: true
+        followUpDate:
+          type: string
+          format: date-time
+          nullable: true
+        documentIds:
+          type: array
+          items:
+            type: string
+        prescriptionIds:
+          type: array
+          items:
+            type: string
+
+    Conversation:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        title:
+          type: string
+        startedAt:
+          type: string
+          format: date-time
+        lastMessageAt:
+          type: string
+          format: date-time
+        messageCount:
+          type: integer
+        isActive:
+          type: boolean
+        summary:
+          type: string
+          nullable: true
+
+    Message:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        conversationId:
+          type: string
+          format: uuid
+        role:
+          type: string
+          enum: [USER, ASSISTANT, SYSTEM]
+        content:
+          type: string
+        model:
+          type: string
+          nullable: true
+        timestamp:
+          type: string
+          format: date-time
+
+    ChatRequest:
+      type: object
+      required:
+        - message
+        - conversationId
+      properties:
+        message:
+          type: string
+        conversationId:
+          type: string
+          format: uuid
+        model:
+          type: string
+          enum: [gpt-4, gpt-3.5-turbo, claude-3-opus, claude-3-sonnet, gemini-pro]
+          default: gpt-3.5-turbo
+        documentIds:
+          type: array
+          items:
+            type: string
+        symptomIds:
+          type: array
+          items:
+            type: string
+
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+        statusCode:
+          type: integer
+
+paths:
+  /auth/register:
+    post:
+      summary: Register a new user
+      tags: [Authentication]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+                - password
+                - name
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  minLength: 8
+                name:
+                  type: string
+      responses:
+        201:
+          description: User created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        400:
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /auth/login:
+    post:
+      summary: Login user
+      tags: [Authentication]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+                - password
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+      responses:
+        200:
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token:
+                    type: string
+                  user:
+                    $ref: '#/components/schemas/User'
+        401:
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /documents:
+    get:
+      summary: List user's documents
+      tags: [Documents]
+      parameters:
+        - in: query
+          name: type
+          schema:
+            type: string
+            enum: [SCAN, BLOOD_TEST, REPORT, PRESCRIPTION_DOC, OTHER]
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 20
+        - in: query
+          name: offset
+          schema:
+            type: integer
+            default: 0
+      responses:
+        200:
+          description: List of documents
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  documents:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Document'
+                  total:
+                    type: integer
+
+    post:
+      summary: Upload a new document
+      tags: [Documents]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+                - type
+                - title
+              properties:
+                file:
+                  type: string
+                  format: binary
+                type:
+                  type: string
+                  enum: [SCAN, BLOOD_TEST, REPORT, PRESCRIPTION_DOC, OTHER]
+                title:
+                  type: string
+                description:
+                  type: string
+                documentDate:
+                  type: string
+                  format: date-time
+                tags:
+                  type: array
+                  items:
+                    type: string
+      responses:
+        201:
+          description: Document uploaded successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Document'
+        400:
+          description: Invalid file or input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /documents/{id}:
+    get:
+      summary: Get document details
+      tags: [Documents]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        200:
+          description: Document details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Document'
+        404:
+          description: Document not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    put:
+      summary: Update document metadata
+      tags: [Documents]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                description:
+                  type: string
+                documentDate:
+                  type: string
+                  format: date-time
+                tags:
+                  type: array
+                  items:
+                    type: string
+      responses:
+        200:
+          description: Document updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Document'
+        404:
+          description: Document not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    delete:
+      summary: Delete document
+      tags: [Documents]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        204:
+          description: Document deleted
+        404:
+          description: Document not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /symptoms:
+    get:
+      summary: List user's symptoms
+      tags: [Symptoms]
+      parameters:
+        - in: query
+          name: active
+          schema:
+            type: boolean
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 20
+        - in: query
+          name: offset
+          schema:
+            type: integer
+            default: 0
+      responses:
+        200:
+          description: List of symptoms
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  symptoms:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Symptom'
+                  total:
+                    type: integer
+
+    post:
+      summary: Log a new symptom
+      tags: [Symptoms]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - description
+                - severity
+                - startDate
+              properties:
+                description:
+                  type: string
+                severity:
+                  type: string
+                  enum: [MILD, MODERATE, SEVERE, CRITICAL]
+                startDate:
+                  type: string
+                  format: date-time
+                endDate:
+                  type: string
+                  format: date-time
+                duration:
+                  type: string
+                bodyPart:
+                  type: string
+                triggers:
+                  type: array
+                  items:
+                    type: string
+                notes:
+                  type: string
+      responses:
+        201:
+          description: Symptom logged successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Symptom'
+        400:
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /symptoms/{id}:
+    put:
+      summary: Update symptom
+      tags: [Symptoms]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                description:
+                  type: string
+                severity:
+                  type: string
+                  enum: [MILD, MODERATE, SEVERE, CRITICAL]
+                endDate:
+                  type: string
+                  format: date-time
+                duration:
+                  type: string
+                bodyPart:
+                  type: string
+                triggers:
+                  type: array
+                  items:
+                    type: string
+                notes:
+                  type: string
+      responses:
+        200:
+          description: Symptom updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Symptom'
+        404:
+          description: Symptom not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    delete:
+      summary: Delete symptom
+      tags: [Symptoms]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        204:
+          description: Symptom deleted
+        404:
+          description: Symptom not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /prescriptions:
+    get:
+      summary: List user's prescriptions
+      tags: [Prescriptions]
+      parameters:
+        - in: query
+          name: active
+          schema:
+            type: boolean
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 20
+        - in: query
+          name: offset
+          schema:
+            type: integer
+            default: 0
+      responses:
+        200:
+          description: List of prescriptions
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  prescriptions:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Prescription'
+                  total:
+                    type: integer
+
+    post:
+      summary: Add new prescription
+      tags: [Prescriptions]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - medicationName
+                - dosage
+                - frequency
+                - startDate
+              properties:
+                medicationName:
+                  type: string
+                genericName:
+                  type: string
+                dosage:
+                  type: string
+                frequency:
+                  type: string
+                duration:
+                  type: string
+                prescribedBy:
+                  type: string
+                prescribedDate:
+                  type: string
+                  format: date-time
+                startDate:
+                  type: string
+                  format: date-time
+                endDate:
+                  type: string
+                  format: date-time
+                purpose:
+                  type: string
+                sideEffects:
+                  type: array
+                  items:
+                    type: string
+                instructions:
+                  type: string
+      responses:
+        201:
+          description: Prescription added successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Prescription'
+        400:
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /doctor-visits:
+    get:
+      summary: List doctor visits
+      tags: [Doctor Visits]
+      parameters:
+        - in: query
+          name: upcoming
+          schema:
+            type: boolean
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 20
+        - in: query
+          name: offset
+          schema:
+            type: integer
+            default: 0
+      responses:
+        200:
+          description: List of doctor visits
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  visits:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/DoctorVisit'
+                  total:
+                    type: integer
+
+    post:
+      summary: Schedule doctor visit
+      tags: [Doctor Visits]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - doctorName
+                - visitDate
+                - visitType
+                - reason
+              properties:
+                doctorName:
+                  type: string
+                specialization:
+                  type: string
+                clinic:
+                  type: string
+                visitDate:
+                  type: string
+                  format: date-time
+                visitType:
+                  type: string
+                  enum: [ROUTINE, FOLLOW_UP, EMERGENCY, SPECIALIST]
+                reason:
+                  type: string
+                symptoms:
+                  type: array
+                  items:
+                    type: string
+                questions:
+                  type: array
+                  items:
+                    type: string
+                notes:
+                  type: string
+      responses:
+        201:
+          description: Visit scheduled successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DoctorVisit'
+        400:
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /conversations:
+    get:
+      summary: List conversations
+      tags: [Chat]
+      parameters:
+        - in: query
+          name: active
+          schema:
+            type: boolean
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 20
+        - in: query
+          name: offset
+          schema:
+            type: integer
+            default: 0
+      responses:
+        200:
+          description: List of conversations
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  conversations:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Conversation'
+                  total:
+                    type: integer
+
+    post:
+      summary: Start new conversation
+      tags: [Chat]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+      responses:
+        201:
+          description: Conversation created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Conversation'
+
+  /conversations/{id}/messages:
+    get:
+      summary: Get conversation messages
+      tags: [Chat]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 50
+        - in: query
+          name: offset
+          schema:
+            type: integer
+            default: 0
+      responses:
+        200:
+          description: List of messages
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  messages:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Message'
+                  total:
+                    type: integer
+
+  /chat:
+    post:
+      summary: Send message to Health Assistant
+      tags: [Chat]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatRequest'
+      responses:
+        200:
+          description: Assistant response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    $ref: '#/components/schemas/Message'
+                  healthMemories:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        category:
+                          type: string
+                        content:
+                          type: string
+                        importance:
+                          type: string
+        400:
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /export:
+    post:
+      summary: Export user data
+      tags: [Export]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - format
+              properties:
+                format:
+                  type: string
+                  enum: [PDF, JSON]
+                includeDocuments:
+                  type: boolean
+                  default: true
+                includeSymptoms:
+                  type: boolean
+                  default: true
+                includePrescriptions:
+                  type: boolean
+                  default: true
+                includeConversations:
+                  type: boolean
+                  default: false
+                dateFrom:
+                  type: string
+                  format: date-time
+                dateTo:
+                  type: string
+                  format: date-time
+      responses:
+        200:
+          description: Export generated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  downloadUrl:
+                    type: string
+                  expiresAt:
+                    type: string
+                    format: date-time
+        400:
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
